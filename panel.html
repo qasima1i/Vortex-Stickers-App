@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vortex Stickers — Admin</title>
+<style>
+  :root{
+    --bg:#150a2e; --bg2:#1e0f42; --card:#241257; --card2:#2c1870;
+    --line:#3d2494; --txt:#f2eeff; --muted:#b7a8e8; --accent:#a855f7;
+    --accent2:#7c3aed; --ok:#34d399; --bad:#f87171;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    background:linear-gradient(180deg,var(--bg2),var(--bg));color:var(--txt);min-height:100vh}
+  header{padding:18px 16px 8px;text-align:center}
+  header h1{margin:0;font-size:22px;letter-spacing:.3px}
+  header h1 span{color:var(--accent)}
+  header p{margin:4px 0 0;color:var(--muted);font-size:13px}
+  .wrap{max-width:880px;margin:0 auto;padding:12px 14px 40px}
+  .tabs{display:flex;gap:8px;justify-content:center;margin:10px 0 16px}
+  .tab{border:1px solid var(--line);background:var(--card);color:var(--txt);
+    padding:9px 20px;border-radius:999px;font-size:15px;cursor:pointer}
+  .tab.active{background:var(--accent2);border-color:var(--accent)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px}
+  .libgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px}
+  .card img.sticker{width:100%;aspect-ratio:1;object-fit:contain;background:#120826;border-radius:12px}
+  .libgrid .card img{width:100%;aspect-ratio:1;object-fit:cover;background:#120826;border-radius:10px}
+  .card audio{width:100%;margin-top:10px;height:36px}
+  label{display:block;font-size:12px;color:var(--muted);margin:10px 0 4px}
+  input[type=text],input[type=password]{width:100%;padding:9px 10px;border-radius:10px;
+    border:1px solid var(--line);background:#170b38;color:var(--txt);font-size:15px}
+  .row{display:flex;gap:8px;margin-top:12px}
+  button{border:0;border-radius:10px;padding:10px 14px;font-size:14px;cursor:pointer;color:#fff}
+  .approve{background:var(--accent2);flex:1}
+  .approve:hover{background:var(--accent)}
+  .reject{background:#3a1663}
+  .reject:hover{background:#571d1d}
+  .save{background:var(--accent2);width:100%;margin-top:16px;padding:12px;font-size:15px}
+  .small{font-size:12px;color:var(--muted)}
+  .date{font-size:12px;color:var(--muted);margin-top:6px}
+  #msg{display:none;margin:0 auto 14px;max-width:880px;padding:11px 14px;border-radius:12px;font-size:14px}
+  #msg.ok{display:block;background:#0d3b2a;border:1px solid #14532d;color:#bbf7d0}
+  #msg.err{display:block;background:#450a0a;border:1px solid #7f1d1d;color:#fecaca}
+  #keybox{max-width:420px;margin:40px auto;background:var(--card);border:1px solid var(--line);
+    border-radius:16px;padding:22px}
+  #keybox button{width:100%;margin-top:12px;background:var(--accent2)}
+  .topbar{display:flex;justify-content:flex-end;max-width:880px;margin:0 auto;padding:0 14px}
+  .linkish{background:none;border:0;color:var(--muted);font-size:12px;cursor:pointer;text-decoration:underline;padding:4px}
+  .empty{text-align:center;color:var(--muted);padding:34px 0}
+  button:disabled{opacity:.55;cursor:wait}
+</style>
+</head>
+<body>
+<header>
+  <h1>Vortex <span>Stickers</span> — Admin</h1>
+  <p>Private panel: approve new stickers &amp; manage the live library.</p>
+</header>
+
+<div id="msg"></div>
+
+<div id="keybox" style="display:none">
+  <label for="keyinput">Admin key</label>
+  <input type="password" id="keyinput" placeholder="Paste your admin key" autocomplete="off">
+  <button id="keysave">Open panel</button>
+  <p class="small">The key is stored only in this browser.</p>
+</div>
+
+<div id="app" style="display:none">
+  <div class="topbar"><button class="linkish" id="changekey">change key</button></div>
+  <div class="wrap">
+    <div class="tabs">
+      <button class="tab active" id="tab-pending">Pending</button>
+      <button class="tab" id="tab-library">Library</button>
+    </div>
+    <div id="view-pending"></div>
+    <div id="view-library" style="display:none"></div>
+  </div>
+</div>
+
+<datalist id="cats">
+  <option value="Cats"></option>
+  <option value="Funny"></option>
+  <option value="Clips"></option>
+</datalist>
+
+<script>
+"use strict";
+const FN = "https://qofdvfzvujctcihjunmr.supabase.co/functions/v1/admin";
+const RAW = "https://raw.githubusercontent.com/qasima1i/vortex-stickers/main/";
+const KEY_STORE = "vortex_admin_key";
+
+let adminKey = localStorage.getItem(KEY_STORE) || "";
+
+const $ = (s) => document.querySelector(s);
+const msgBox = $("#msg");
+function showMsg(text, kind){
+  msgBox.textContent = text;
+  msgBox.className = kind || "";
+  if(kind){ window.scrollTo({top:0, behavior:"smooth"}); }
+}
+function esc(s){
+  return String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+
+async function api(path, options){
+  const res = await fetch(FN + path, {
+    ...(options || {}),
+    headers: { "x-admin-key": adminKey, "Content-Type": "application/json", ...((options && options.headers) || {}) }
+  });
+  let data = null;
+  try { data = await res.json(); } catch(e) {}
+  if(res.status === 401){
+    localStorage.removeItem(KEY_STORE); adminKey = "";
+    showKeyBox();
+    throw new Error("Wrong admin key — please enter it again.");
+  }
+  if(!res.ok || (data && data.ok === false)){
+    throw new Error((data && data.error) ? data.error : ("Request failed (HTTP " + res.status + ")"));
+  }
+  return data;
+}
+
+// ---------- key handling ----------
+function showKeyBox(){
+  $("#app").style.display = "none";
+  $("#keybox").style.display = "block";
+  $("#keyinput").value = "";
+  $("#keyinput").focus();
+}
+$("#keysave").addEventListener("click", async () => {
+  const v = $("#keyinput").value.trim();
+  if(!v){ showMsg("Please paste the admin key.", "err"); return; }
+  adminKey = v;
+  localStorage.setItem(KEY_STORE, v);
+  try {
+    await api("?action=list");
+    showMsg("", "");
+    startApp();
+  } catch(e){ showMsg(e.message, "err"); }
+});
+$("#keyinput").addEventListener("keydown", (e) => { if(e.key === "Enter") $("#keysave").click(); });
+$("#changekey").addEventListener("click", () => { localStorage.removeItem(KEY_STORE); adminKey = ""; showKeyBox(); });
+
+// ---------- tabs ----------
+function selectTab(which){
+  $("#tab-pending").classList.toggle("active", which === "pending");
+  $("#tab-library").classList.toggle("active", which === "library");
+  $("#view-pending").style.display = which === "pending" ? "block" : "none";
+  $("#view-library").style.display = which === "library" ? "block" : "none";
+  if(which === "library") loadLibrary();
+  if(which === "pending") loadPending();
+}
+$("#tab-pending").addEventListener("click", () => selectTab("pending"));
+$("#tab-library").addEventListener("click", () => selectTab("library"));
+
+// ---------- pending ----------
+async function loadPending(){
+  const view = $("#view-pending");
+  view.innerHTML = '<p class="empty">Loading…</p>';
+  try {
+    const data = await api("?action=list");
+    const items = data.items || [];
+    if(items.length === 0){
+      view.innerHTML = '<p class="empty">No pending stickers. New submissions will appear here.</p>';
+      return;
+    }
+    view.innerHTML = '<div class="grid">' + items.map(cardHtml).join("") + "</div>";
+    items.forEach(bindCard);
+  } catch(e){ view.innerHTML = ""; showMsg(e.message, "err"); }
+}
+function cardHtml(it){
+  const date = it.created_at ? new Date(it.created_at).toLocaleString() : "";
+  return '<div class="card" id="card-' + it.id + '">' +
+    '<img class="sticker" src="' + esc(it.webp_url) + '" alt="sticker preview">' +
+    (it.ogg_url ? '<audio controls preload="metadata" src="' + esc(it.ogg_url) + '"></audio>' : "") +
+    '<label>Sticker name</label>' +
+    '<input type="text" id="name-' + it.id + '" value="' + esc(it.name) + '">' +
+    '<label>Category</label>' +
+    '<input type="text" id="cat-' + it.id + '" list="cats" placeholder="Cats / Funny / Clips" value="' + esc(it.category || "") + '">' +
+    '<div class="date">Sent: ' + esc(date) + (it.submitter ? " · by " + esc(it.submitter) : "") + (it.seconds ? " · " + it.seconds + "s" : "") + '</div>' +
+    '<div class="row">' +
+      '<button class="approve" id="approve-' + it.id + '">Approve &amp; publish</button>' +
+      '<button class="reject" id="reject-' + it.id + '">Reject</button>' +
+    '</div></div>';
+}
+function bindCard(it){
+  $("#approve-" + it.id).addEventListener("click", () => approve(it));
+  $("#reject-" + it.id).addEventListener("click", () => reject(it));
+}
+
+async function makeThumb(webpUrl){
+  const res = await fetch(webpUrl);
+  if(!res.ok) throw new Error("Could not load the sticker image for its thumbnail.");
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  try {
+    const img = await new Promise((resolve, reject) => {
+      const im = new Image();
+      im.onload = () => resolve(im);
+      im.onerror = reject;
+      im.src = url;
+    });
+    const size = 256;
+    const canvas = document.createElement("canvas");
+    canvas.width = size; canvas.height = size;
+    const ctx = canvas.getContext("2d");
+    const scale = Math.max(size / img.naturalWidth, size / img.naturalHeight);
+    const w = img.naturalWidth * scale, h = img.naturalHeight * scale;
+    ctx.drawImage(img, (size - w) / 2, (size - h) / 2, w, h);
+    const dataUrl = canvas.toDataURL("image/jpeg", 0.85);
+    return dataUrl.split(",")[1];
+  } finally { URL.revokeObjectURL(url); }
+}
+
+async function approve(it){
+  const name = $("#name-" + it.id).value.trim();
+  const category = $("#cat-" + it.id).value.trim();
+  if(!name){ showMsg("Please give the sticker a name first.", "err"); return; }
+  const btn = $("#approve-" + it.id);
+  btn.disabled = true; btn.textContent = "Publishing…";
+  try {
+    const thumbBase64 = await makeThumb(it.webp_url);
+    const data = await api("", { method: "POST", body: JSON.stringify({
+      action: "approve", id: it.id, name, category, thumbBase64
+    })});
+    showMsg('Published! "' + name + '" is live in the library as sticker ' + data.number + ".", "ok");
+    loadPending();
+  } catch(e){
+    showMsg("Approve failed: " + e.message, "err");
+    btn.disabled = false; btn.textContent = "Approve & publish";
+  }
+}
+
+async function reject(it){
+  if(!confirm('Reject and delete "' + it.name + '"? This cannot be undone.')) return;
+  const btn = $("#reject-" + it.id);
+  btn.disabled = true;
+  try {
+    await api("", { method: "POST", body: JSON.stringify({ action: "reject", id: it.id }) });
+    showMsg('Rejected "' + it.name + '".', "ok");
+    loadPending();
+  } catch(e){
+    showMsg("Reject failed: " + e.message, "err");
+    btn.disabled = false;
+  }
+}
+
+// ---------- library ----------
+let libEntries = [];
+async function loadLibrary(){
+  const view = $("#view-library");
+  view.innerHTML = '<p class="empty">Loading…</p>';
+  try {
+    const data = await api("?action=library");
+    libEntries = data.entries || [];
+    if(libEntries.length === 0){
+      view.innerHTML = '<p class="empty">The library is empty.</p>';
+      return;
+    }
+    view.innerHTML = '<div class="libgrid">' + libEntries.map((e, i) =>
+      '<div class="card">' +
+        '<img loading="lazy" src="' + esc(RAW + e.thumb) + '" alt="">' +
+        '<label>Name</label><input type="text" id="lname-' + i + '" value="' + esc(e.name) + '">' +
+        '<label>Category</label><input type="text" id="lcat-' + i + '" list="cats" value="' + esc(e.category || "") + '">' +
+      '</div>').join("") + "</div>" +
+      '<button class="save" id="libsave">Save changes</button>' +
+      '<p class="small">Changes go live in the app library right away (GitHub).</p>';
+    $("#libsave").addEventListener("click", saveLibrary);
+  } catch(e){ view.innerHTML = ""; showMsg(e.message, "err"); }
+}
+async function saveLibrary(){
+  const entries = libEntries.map((e, i) => ({
+    webp: e.webp,
+    name: $("#lname-" + i).value,
+    category: $("#lcat-" + i).value
+  }));
+  const btn = $("#libsave");
+  btn.disabled = true; btn.textContent = "Saving…";
+  try {
+    await api("", { method: "POST", body: JSON.stringify({ action: "library_update", entries }) });
+    showMsg("Library updated — names and categories are live.", "ok");
+  } catch(e){ showMsg("Save failed: " + e.message, "err"); }
+  btn.disabled = false; btn.textContent = "Save changes";
+}
+
+// ---------- boot ----------
+function startApp(){
+  $("#keybox").style.display = "none";
+  $("#app").style.display = "block";
+  selectTab("pending");
+}
+if(adminKey){ startApp(); } else { showKeyBox(); }
+</script>
+</body>
+</html>
