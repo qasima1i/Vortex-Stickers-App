@@ -50,6 +50,16 @@
   .linkish{background:none;border:0;color:var(--muted);font-size:12px;cursor:pointer;text-decoration:underline;padding:4px}
   .empty{text-align:center;color:var(--muted);padding:34px 0}
   button:disabled{opacity:.55;cursor:wait}
+  .bignum{text-align:center;font-size:52px;font-weight:700;color:var(--txt);margin:14px 0 2px}
+  .biglabel{text-align:center;color:var(--muted);font-size:13px;margin:0 0 18px}
+  .statstable{width:100%;border-collapse:collapse;background:var(--card);
+    border:1px solid var(--line);border-radius:16px;overflow:hidden}
+  .statstable th,.statstable td{padding:11px 14px;text-align:left;font-size:14px}
+  .statstable th{color:var(--muted);font-size:12px;background:var(--card2)}
+  .statstable tr+tr td{border-top:1px solid var(--line)}
+  .statstable td.num,.statstable th.num{text-align:right;font-variant-numeric:tabular-nums}
+  .refresh{display:block;margin:16px auto 0;background:var(--accent2);padding:10px 22px}
+  .note{text-align:center;color:var(--muted);font-size:12px;margin:14px auto 0;max-width:560px}
 </style>
 </head>
 <body>
@@ -73,9 +83,11 @@
     <div class="tabs">
       <button class="tab active" id="tab-pending">Pending</button>
       <button class="tab" id="tab-library">Library</button>
+      <button class="tab" id="tab-stats">Stats</button>
     </div>
     <div id="view-pending"></div>
     <div id="view-library" style="display:none"></div>
+    <div id="view-stats" style="display:none"></div>
   </div>
 </div>
 
@@ -147,13 +159,17 @@ $("#changekey").addEventListener("click", () => { localStorage.removeItem(KEY_ST
 function selectTab(which){
   $("#tab-pending").classList.toggle("active", which === "pending");
   $("#tab-library").classList.toggle("active", which === "library");
+  $("#tab-stats").classList.toggle("active", which === "stats");
   $("#view-pending").style.display = which === "pending" ? "block" : "none";
   $("#view-library").style.display = which === "library" ? "block" : "none";
+  $("#view-stats").style.display = which === "stats" ? "block" : "none";
   if(which === "library") loadLibrary();
   if(which === "pending") loadPending();
+  if(which === "stats") loadStats();
 }
 $("#tab-pending").addEventListener("click", () => selectTab("pending"));
 $("#tab-library").addEventListener("click", () => selectTab("library"));
+$("#tab-stats").addEventListener("click", () => selectTab("stats"));
 
 // ---------- pending ----------
 async function loadPending(){
@@ -283,6 +299,30 @@ async function saveLibrary(){
     showMsg("Library updated — names and categories are live.", "ok");
   } catch(e){ showMsg("Save failed: " + e.message, "err"); }
   btn.disabled = false; btn.textContent = "Save changes";
+}
+
+// ---------- stats ----------
+async function loadStats(){
+  const view = $("#view-stats");
+  view.innerHTML = '<p class="empty">Loading…</p>';
+  try {
+    const data = await api("?action=stats");
+    const releases = data.releases || [];
+    const rows = releases.map(r => {
+      const date = r.published_at ? new Date(r.published_at).toLocaleDateString() : "";
+      return "<tr><td>" + esc(r.title || r.tag) + ' <span class="small">(' + esc(r.tag) + ")</span></td>" +
+        "<td>" + esc(date) + '</td><td class="num">' + Number(r.downloads || 0).toLocaleString() + "</td></tr>";
+    }).join("");
+    view.innerHTML =
+      '<div class="bignum">' + Number(data.total_downloads || 0).toLocaleString() + "</div>" +
+      '<p class="biglabel">total app downloads</p>' +
+      (releases.length
+        ? '<table class="statstable"><tr><th>Release</th><th>Published</th><th class="num">Downloads</th></tr>' + rows + "</table>"
+        : '<p class="empty">No releases yet.</p>') +
+      '<button class="refresh" id="statsrefresh">Refresh</button>' +
+      '<p class="note">Downloads from GitHub — an estimate of installs; people who got the APK by sharing aren\'t counted.</p>';
+    $("#statsrefresh").addEventListener("click", loadStats);
+  } catch(e){ view.innerHTML = ""; showMsg(e.message, "err"); }
 }
 
 // ---------- boot ----------
