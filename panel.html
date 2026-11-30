@@ -65,6 +65,17 @@
   .statstable td.num,.statstable th.num{text-align:right;font-variant-numeric:tabular-nums}
   .refresh{display:block;margin:16px auto 0;background:var(--accent2);padding:10px 22px}
   .note{text-align:center;color:var(--muted);font-size:12px;margin:14px auto 0;max-width:560px}
+  .msglist{display:flex;flex-direction:column;gap:12px}
+  .msgcard{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+  .msghead{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:baseline}
+  .msgname{font-weight:700;font-size:16px}
+  .msgemail{color:var(--muted);font-size:13px}
+  .msgtype{margin-left:auto;background:var(--card2);border:1px solid var(--line);color:var(--txt);
+    border-radius:999px;padding:2px 10px;font-size:12px;white-space:nowrap}
+  .msgdate{font-size:12px;color:var(--muted);margin-top:2px}
+  .msgbody{margin-top:10px;font-size:15px;line-height:1.55;white-space:pre-wrap;word-break:break-word}
+  .msgdel{margin-top:12px;background:#3a1663}
+  .msgdel:hover{background:#571d1d}
 </style>
 </head>
 <body>
@@ -89,10 +100,12 @@
       <button class="tab active" id="tab-pending">Pending</button>
       <button class="tab" id="tab-library">Library</button>
       <button class="tab" id="tab-stats">Stats</button>
+      <button class="tab" id="tab-messages">Messages</button>
     </div>
     <div id="view-pending"></div>
     <div id="view-library" style="display:none"></div>
     <div id="view-stats" style="display:none"></div>
+    <div id="view-messages" style="display:none"></div>
   </div>
 </div>
 
@@ -213,16 +226,20 @@ function selectTab(which){
   $("#tab-pending").classList.toggle("active", which === "pending");
   $("#tab-library").classList.toggle("active", which === "library");
   $("#tab-stats").classList.toggle("active", which === "stats");
+  $("#tab-messages").classList.toggle("active", which === "messages");
   $("#view-pending").style.display = which === "pending" ? "block" : "none";
   $("#view-library").style.display = which === "library" ? "block" : "none";
   $("#view-stats").style.display = which === "stats" ? "block" : "none";
+  $("#view-messages").style.display = which === "messages" ? "block" : "none";
   if(which === "library") loadLibrary();
   if(which === "pending") loadPending();
   if(which === "stats") loadStats();
+  if(which === "messages") loadMessages();
 }
 $("#tab-pending").addEventListener("click", () => selectTab("pending"));
 $("#tab-library").addEventListener("click", () => selectTab("library"));
 $("#tab-stats").addEventListener("click", () => selectTab("stats"));
+$("#tab-messages").addEventListener("click", () => selectTab("messages"));
 
 // ---------- pending ----------
 async function loadPending(){
@@ -383,6 +400,48 @@ async function loadStats(){
       '<p class="note">Downloads from GitHub — an estimate of installs; people who got the APK by sharing aren\'t counted.</p>';
     $("#statsrefresh").addEventListener("click", loadStats);
   } catch(e){ view.innerHTML = ""; showMsg(e.message, "err"); }
+}
+
+// ---------- messages (Contact form) ----------
+async function loadMessages(){
+  const view = $("#view-messages");
+  view.innerHTML = '<p class="empty">Loading…</p>';
+  try {
+    const data = await api("?action=messages");
+    const items = data.items || [];
+    if(items.length === 0){
+      view.innerHTML = '<p class="empty">No messages yet. Messages sent from the Contact page will appear here.</p>';
+      return;
+    }
+    view.innerHTML = '<div class="msglist">' + items.map(m => {
+      const date = m.created_at ? new Date(m.created_at).toLocaleString() : "";
+      return '<div class="msgcard">' +
+        '<div class="msghead">' +
+          '<span class="msgname">' + esc(m.name) + '</span>' +
+          '<span class="msgemail">' + esc(m.email) + '</span>' +
+          '<span class="msgtype">' + esc(m.type) + '</span>' +
+        '</div>' +
+        '<div class="msgdate">' + esc(date) + '</div>' +
+        '<div class="msgbody">' + esc(m.message) + '</div>' +
+        '<button class="msgdel" data-delmsg="' + esc(m.id) + '">Delete</button>' +
+      '</div>';
+    }).join("") + "</div>";
+    view.querySelectorAll("[data-delmsg]").forEach(btn => {
+      btn.addEventListener("click", () => deleteMessage(btn.dataset.delmsg, btn));
+    });
+  } catch(e){ view.innerHTML = ""; showMsg(e.message, "err"); }
+}
+async function deleteMessage(id, btn){
+  if(!confirm("Delete this message? This cannot be undone.")) return;
+  btn.disabled = true; btn.textContent = "Deleting…";
+  try {
+    await api("", { method: "POST", body: JSON.stringify({ action: "message_delete", id }) });
+    showMsg("Message deleted.", "ok");
+    loadMessages();
+  } catch(e){
+    showMsg("Delete failed: " + e.message, "err");
+    btn.disabled = false; btn.textContent = "Delete";
+  }
 }
 
 // ---------- boot ----------
