@@ -31,6 +31,11 @@
   label{display:block;font-size:12px;color:var(--muted);margin:10px 0 4px}
   input[type=text],input[type=password]{width:100%;padding:9px 10px;border-radius:10px;
     border:1px solid var(--line);background:#170b38;color:var(--txt);font-size:15px}
+  select{padding:9px 10px;border-radius:10px;border:1px solid var(--line);
+    background:#170b38;color:var(--txt);font-size:15px;max-width:100%}
+  .catcombo{display:flex;gap:8px}
+  .catcombo select{flex:1 1 52%;min-width:0}
+  .catcombo input{flex:1 1 48%;min-width:0}
   .row{display:flex;gap:8px;margin-top:12px}
   button{border:0;border-radius:10px;padding:10px 14px;font-size:14px;cursor:pointer;color:#fff}
   .approve{background:var(--accent2);flex:1}
@@ -91,12 +96,6 @@
   </div>
 </div>
 
-<datalist id="cats">
-  <option value="Cats"></option>
-  <option value="Funny"></option>
-  <option value="Clips"></option>
-</datalist>
-
 <script>
 "use strict";
 const FN = "https://qofdvfzvujctcihjunmr.supabase.co/functions/v1/admin";
@@ -114,6 +113,60 @@ function showMsg(text, kind){
 }
 function esc(s){
   return String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+
+// ---------- categories (live from the library) ----------
+// The category dropdowns are filled from the categories that
+// actually exist in the live library (stickers.json), not a
+// hardcoded list — new categories appear here on their own.
+let liveCats = ["Cats", "Funny", "Clips", "Meme"];
+async function refreshCategories(){
+  try {
+    const res = await fetch(RAW + "stickers.json", { cache: "no-store" });
+    if(res.ok){
+      const arr = await res.json();
+      const found = [];
+      (arr || []).forEach(e => {
+        const c = String((e && e.category) || "").trim();
+        if(c && !found.includes(c)) found.push(c);
+      });
+      if(found.length) liveCats = found;
+    }
+  } catch(e) { /* keep the fallback list */ }
+  document.querySelectorAll("select.catsel").forEach(sel => {
+    const input = document.getElementById(sel.dataset.target || "");
+    fillCatSelect(sel, input ? input.value : "");
+  });
+}
+function fillCatSelect(sel, current){
+  const cur = String(current || "").trim();
+  const opts = liveCats.slice();
+  if(cur && !opts.includes(cur)) opts.push(cur);
+  sel.innerHTML = '<option value="">Choose category…</option>' +
+    opts.map(c => '<option value="' + esc(c) + '">' + esc(c) + "</option>").join("") +
+    '<option value="__new__">＋ New category…</option>';
+  sel.value = cur ? cur : "";
+}
+function bindCatCombo(selId, inputId){
+  const sel = document.getElementById(selId);
+  const input = document.getElementById(inputId);
+  if(!sel || !input) return;
+  sel.dataset.target = inputId;
+  fillCatSelect(sel, input.value);
+  sel.addEventListener("change", () => {
+    if(sel.value === "__new__"){ input.value = ""; input.focus(); }
+    else if(sel.value){ input.value = sel.value; }
+  });
+  input.addEventListener("input", () => {
+    const v = input.value.trim();
+    sel.value = liveCats.includes(v) ? v : "__new__";
+  });
+}
+function catComboHtml(selId, inputId, value, placeholder){
+  return '<div class="catcombo">' +
+    '<select class="catsel" id="' + selId + '" data-target="' + inputId + '"></select>' +
+    '<input type="text" id="' + inputId + '" placeholder="' + esc(placeholder || "") + '" value="' + esc(value || "") + '">' +
+    "</div>";
 }
 
 async function api(path, options){
@@ -194,7 +247,7 @@ function cardHtml(it){
     '<label>Sticker name</label>' +
     '<input type="text" id="name-' + it.id + '" value="' + esc(it.name) + '">' +
     '<label>Category</label>' +
-    '<input type="text" id="cat-' + it.id + '" list="cats" placeholder="Cats / Funny / Clips" value="' + esc(it.category || "") + '">' +
+    catComboHtml("catsel-" + it.id, "cat-" + it.id, it.category || "", "…or type a new one") +
     '<div class="date">Sent: ' + esc(date) + (it.submitter ? " · by " + esc(it.submitter) : "") + (it.seconds ? " · " + it.seconds + "s" : "") + '</div>' +
     '<div class="row">' +
       '<button class="approve" id="approve-' + it.id + '">Approve &amp; publish</button>' +
@@ -204,6 +257,7 @@ function cardHtml(it){
 function bindCard(it){
   $("#approve-" + it.id).addEventListener("click", () => approve(it));
   $("#reject-" + it.id).addEventListener("click", () => reject(it));
+  bindCatCombo("catsel-" + it.id, "cat-" + it.id);
 }
 
 async function makeThumb(webpUrl){
@@ -279,11 +333,13 @@ async function loadLibrary(){
       '<div class="card">' +
         '<img loading="lazy" src="' + esc(RAW + e.thumb) + '" alt="">' +
         '<label>Name</label><input type="text" id="lname-' + i + '" value="' + esc(e.name) + '">' +
-        '<label>Category</label><input type="text" id="lcat-' + i + '" list="cats" value="' + esc(e.category || "") + '">' +
+        '<label>Category</label>' + catComboHtml("lcatsel-" + i, "lcat-" + i, e.category || "", "…or type a new one") +
       '</div>').join("") + "</div>" +
       '<button class="save" id="libsave">Save changes</button>' +
       '<p class="small">Changes go live in the app library right away (GitHub).</p>';
+    libEntries.forEach((e, i) => bindCatCombo("lcatsel-" + i, "lcat-" + i));
     $("#libsave").addEventListener("click", saveLibrary);
+    refreshCategories();
   } catch(e){ view.innerHTML = ""; showMsg(e.message, "err"); }
 }
 async function saveLibrary(){
@@ -329,6 +385,7 @@ async function loadStats(){
 function startApp(){
   $("#keybox").style.display = "none";
   $("#app").style.display = "block";
+  refreshCategories();
   selectTab("pending");
 }
 if(adminKey){ startApp(); } else { showKeyBox(); }
