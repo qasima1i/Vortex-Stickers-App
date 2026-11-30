@@ -370,6 +370,10 @@ async function loadStats(){
         "<td>" + esc(date) + '</td><td class="num">' + Number(r.downloads || 0).toLocaleString() + "</td></tr>";
     }).join("");
     view.innerHTML =
+      (typeof data.installs === "number"
+        ? '<div class="bignum">' + Number(data.installs).toLocaleString() + "</div>" +
+          '<p class="biglabel">app opens counted by the app itself (version 2.3 onwards, anonymous)</p>'
+        : "") +
       '<div class="bignum">' + Number(data.total_downloads || 0).toLocaleString() + "</div>" +
       '<p class="biglabel">total app downloads</p>' +
       (releases.length
