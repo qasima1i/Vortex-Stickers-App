@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Contact — Vortex Stickers</title>
+<style>
+  :root{
+    --bg:#f6f5f2; --card:#ffffff; --ink:#171725; --muted:#777789;
+    --line:#e9e7ee; --accent:#6c4cf6; --link:#6041e8; --tag:#eeeaff;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    background:var(--bg);color:var(--ink);line-height:1.65;padding:20px 16px 40px}
+  .wrap{max-width:680px;margin:0 auto}
+  h1{font-size:25px;margin:6px 0 2px;letter-spacing:-.02em}
+  h2{font-size:18px;margin:26px 0 6px}
+  .updated{color:var(--muted);font-size:13px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:22px;
+    padding:6px 22px 16px;margin-top:16px}
+  a{color:var(--link)}
+  ul{padding-left:20px}
+  li{margin:4px 0}
+  label{display:block;font-weight:600;font-size:14px;margin:16px 0 6px}
+  input[type=text],input[type=email],select,textarea{
+    width:100%;padding:13px 14px;border:1px solid var(--line);border-radius:14px;
+    background:#fff;color:var(--ink);font-size:16px;font-family:inherit}
+  input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);
+    box-shadow:0 0 0 3px var(--tag)}
+  textarea{min-height:150px;resize:vertical}
+  .sendbtn{display:block;width:100%;height:56px;margin-top:20px;border:0;cursor:pointer;
+    border-radius:18px;color:#fff;font-size:17px;font-weight:700;font-family:inherit;
+    background:linear-gradient(110deg,#7558ff,#5e40e9)}
+  .sendbtn:disabled{opacity:.6;cursor:wait}
+  .formmsg{display:none;border-radius:14px;padding:13px 16px;margin-top:16px;font-size:15px}
+  .formmsg.ok{display:block;background:#e4f7ed;color:#137447;border:1px solid #bfe8d2}
+  .formmsg.err{display:block;background:#fdecec;color:#a32727;border:1px solid #f5c6c6}
+  footer{margin-top:26px;text-align:center;color:var(--muted);font-size:14px}
+  footer nav a{color:var(--link);text-decoration:none;margin:0 6px;white-space:nowrap}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Contact</h1>
+  <p class="updated">Vortex Stickers · Last updated: 30 November 2026</p>
+
+  <div class="card">
+    <h2>Send us a message</h2>
+    <p>Questions, feedback, a sticker problem, or a copyright removal request — fill in
+    the form and your message goes straight to the Vortex Stickers team. Vortex Stickers
+    is a one-person project, so replies may take a few days — but every message is read.</p>
+
+    <form id="contactform" novalidate>
+      <label for="cf-name">Your Name</label>
+      <input type="text" id="cf-name" name="name" placeholder="e.g. Alex" required maxlength="120">
+
+      <label for="cf-email">Your Email</label>
+      <input type="email" id="cf-email" name="email" placeholder="Your email address" required maxlength="160">
+      <p style="margin:4px 0 0;color:var(--muted);font-size:13px">Only used to reply to you — it is never shown publicly.</p>
+
+      <label for="cf-type">Inquiry Type</label>
+      <select id="cf-type" name="type" required>
+        <option value="General Question / Support">General Question / Support</option>
+        <option value="Copyright / DMCA">Copyright / DMCA</option>
+        <option value="Sticker Issue">Sticker Issue</option>
+        <option value="Suggestion">Suggestion</option>
+        <option value="Other">Other</option>
+      </select>
+
+      <label for="cf-message">Message</label>
+      <textarea id="cf-message" name="message" placeholder="Describe your question, the sticker (for copyright/DMCA notices), or your issue…" required maxlength="5000"></textarea>
+
+      <button type="submit" class="sendbtn" id="cf-send">Send Message</button>
+      <div class="formmsg" id="cf-result"></div>
+    </form>
+
+    <h2>Copyright removal requests</h2>
+    <p>If your copyrighted work appears in the sticker library and you'd like it removed,
+    please follow the steps on the <a href="copyright.html">Copyright &amp; DMCA page</a>
+    first — it explains exactly what to include so your request can be handled quickly —
+    then send it through the form above with Inquiry Type
+    <strong>Copyright / DMCA</strong>.</p>
+
+    <h2>GitHub</h2>
+    <p>Bug reports, feature ideas, and anything about the app's releases:</p>
+    <ul>
+      <li>App: <a href="https://github.com/qasima1i/Vortex-Stickers-App">github.com/qasima1i/Vortex-Stickers-App</a></li>
+      <li>Sticker library: <a href="https://github.com/qasima1i/vortex-stickers">github.com/qasima1i/vortex-stickers</a></li>
+    </ul>
+
+    <h2>Please note</h2>
+    <p>We can't help with problems inside WhatsApp itself (accounts, bans, chats) — those
+    belong to WhatsApp's own support. And because your WhatsApp link lives only on your
+    phone (see the <a href="privacy.html">Privacy Policy</a>), we have no access to your
+    chats, contacts, or stickers you made and kept on your device.</p>
+  </div>
+
+  <footer>
+    <nav>
+      <a href="index.html">Home</a>·<a href="privacy.html">Privacy</a>·<a href="terms.html">Terms</a>·<a href="about.html">About</a>·<a href="copyright.html">Copyright &amp; DMCA</a>
+    </nav>
+    <p>Vortex Stickers is not affiliated with WhatsApp or Meta.</p>
+  </footer>
+</div>
+
+<script>
+"use strict";
+const SB_URL = "https://qofdvfzvujctcihjunmr.supabase.co";
+const SB_ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFvZmR2Znp2dWpjdGNpaGp1bm1yIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU4ODkzMjEsImV4cCI6MjExMTQ2NTMyMX0.Koaaj8udGtZS1xdHvnKz6essmb7OKoaHNng4Yqvgymw";
+const form = document.getElementById("contactform");
+const result = document.getElementById("cf-result");
+const sendBtn = document.getElementById("cf-send");
+
+form.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const name = document.getElementById("cf-name").value.trim();
+  const email = document.getElementById("cf-email").value.trim();
+  const type = document.getElementById("cf-type").value;
+  const message = document.getElementById("cf-message").value.trim();
+
+  result.className = "formmsg";
+  result.textContent = "";
+
+  if(!name || !email || !message){
+    result.className = "formmsg err";
+    result.textContent = "Please fill in your name, your email, and a message.";
+    return;
+  }
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){
+    result.className = "formmsg err";
+    result.textContent = "That email address doesn't look right — please check it.";
+    return;
+  }
+
+  sendBtn.disabled = true;
+  sendBtn.textContent = "Sending…";
+  try {
+    const res = await fetch(SB_URL + "/rest/v1/contact_messages", {
+      method: "POST",
+      headers: {
+        "apikey": SB_ANON,
+        "Authorization": "Bearer " + SB_ANON,
+        "Content-Type": "application/json",
+        "Prefer": "return=minimal"
+      },
+      body: JSON.stringify({ name, email, type, message })
+    });
+    if(!res.ok) throw new Error("HTTP " + res.status);
+    form.reset();
+    result.className = "formmsg ok";
+    result.textContent = "Message bhej diya gaya — shukriya! We'll reply to your email as soon as we can.";
+  } catch(err) {
+    result.className = "formmsg err";
+    result.textContent = "Message nahi bhej saka — please check your connection and try again.";
+  } finally {
+    sendBtn.disabled = false;
+    sendBtn.textContent = "Send Message";
+  }
+});
+</script>
+</body>
+</html>
